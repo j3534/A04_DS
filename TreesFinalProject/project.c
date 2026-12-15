@@ -7,6 +7,8 @@
 *	This file contains the code for the program's entire functionality
 */
 
+#pragma warning(disable:4996)
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,16 +29,13 @@ struct ParcelNode {
 	char* destination;
 	int weight;
 	float value;
-};
 
-struct CountryNode {
-	char* country;
-
-	struct ParcelNode* root;
+	struct ParcelNode* left;
+	struct ParcelNode* right;
 };
 
 struct CountryHashTable {
-	struct CountryNode* buckets[BUCKET_COUNT];
+	struct ParcelNode* buckets[BUCKET_COUNT];
 };
 
 /*
@@ -60,6 +59,67 @@ struct CountryHashTable* initializeHashTable() {
 	}
 
 	return hashTable;
+}
+
+/*
+* FUNCTION		    : djb2Hash
+* DESCRIPTION		:
+*	This function implements the djb2 hash which allows for low chances of collision
+* PARAMETERS		:
+*	char* str		: The string to hash
+* RETURNS		    :
+* 	unsigned long	: The hashed result
+*/
+unsigned long djb2Hash(char* str) {
+	unsigned long hash = 5381;
+
+	int c;
+	while (c = *str++) {
+		hash = ((hash << 5) + hash) + c;
+	}
+
+	return hash;
+}
+
+struct ParcelNode* createNewNode(char* destination, int weight, float value) {
+	struct ParcelNode* newNode = (struct ParcelNode*)malloc(sizeof(struct ParcelNode));
+	if (newNode == NULL) {
+		printf("Failed to allocate memory for new node\n");
+		exit(EXIT_FAILURE);
+	}
+
+	size_t length = strlen(destination);
+
+	newNode->destination = (char*)malloc(length + 1); // +1 for null
+	if (newNode->destination == NULL) {
+		printf("Failed to allocate memory for destination\n");
+		exit(EXIT_FAILURE);
+	}
+
+	snprintf(newNode->destination, length + 1, "%s", destination);
+
+	newNode->weight = weight;
+	newNode->value = value;
+
+	newNode->left = NULL;
+	newNode->right = NULL;
+
+	return newNode;
+}
+
+struct ParcelNode* insertParcel(struct ParcelNode* root, char* destination, int weight, float value) {
+	if (root == NULL) {
+		return createNewNode(destination, weight, value);
+	}
+
+	if (weight < root->weight) {
+		root->left = insertParcel(root->left, destination, weight, value);
+	}
+	else if (weight > root->weight) {
+		root->right = insertParcel(root->right, destination, weight, value);
+	}
+
+	return root;
 }
 
 /*
@@ -97,6 +157,10 @@ int main() {
 
 	char buffer[LINE_BUFFER_SIZE];
 	while (fgets(buffer, sizeof(buffer), couriersFile) != NULL) {
+		if (buffer[0] == '\n' || buffer[0] == '\0') {
+			continue; // skip empty lines
+		}
+
 		// find the destination/country
 		char* firstCommaPtr = strchr(buffer, ',');
 		if (firstCommaPtr == NULL) {
@@ -104,10 +168,10 @@ int main() {
 			continue;
 		}
 
-		int countryLength = (firstCommaPtr - buffer) + 1;
+		int destinationLength = (firstCommaPtr - buffer) + 1;
 
-		char country[COUNTRY_MAX_LENGTH + 1] = { 0 };
-		snprintf(country, countryLength, "%s", buffer);
+		char destinationStr[COUNTRY_MAX_LENGTH + 1] = { 0 };
+		snprintf(destinationStr, destinationLength, "%s", buffer);
 
 		// find the weight
 		char* secondCommaPtr = strchr(firstCommaPtr + 1, ',');
@@ -120,17 +184,31 @@ int main() {
 
 		int weightLength = (secondCommaPtr - weightStartPos) + 1;
 
-		char weight[WEIGHT_MAX_LENGTH + 1] = { 0 };
-		snprintf(weight, weightLength, "%s", weightStartPos);
+		char weightStr[WEIGHT_MAX_LENGTH + 1] = { 0 };
+		snprintf(weightStr, weightLength, "%s", weightStartPos);
+
+		int weight;
+		sscanf(weightStr, "%d", &weight);
 
 		// the remaining part is the value
 		char* valueStartPos = secondCommaPtr + 1; // skip the comma again
 
 		int valueLength = strlen(valueStartPos);
 
-		char value[VALUE_MAX_LENGTH + 1] = { 0 };
-		snprintf(value, valueLength, "%s", valueStartPos);
+		char valueStr[VALUE_MAX_LENGTH + 1] = { 0 };
+		snprintf(valueStr, valueLength, "%s", valueStartPos);
+
+		float value;
+		sscanf(valueStr, "%f", &value);
+
+		// insert
+		int hash = djb2Hash(destinationStr) % BUCKET_COUNT;
+		hashTable->buckets[hash] = insertParcel(hashTable->buckets[hash], destinationStr, weight, value);
 	}
+
+	
+
+	fclose(couriersFile);
 
 	return 0;
 }
