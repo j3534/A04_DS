@@ -24,7 +24,7 @@
 // so we will allocate 31 + 5 to be safe (and include \0, \r, \n)
 #define LINE_BUFFER_SIZE 36
 
-#define MENU_INPUT_BUFFER_SIZE 4
+#define NUMBER_INPUT_BUFFER_SIZE 4 // for buffers where we expect single numbers
 
 #define BUCKET_COUNT 127
 
@@ -178,7 +178,7 @@ void cleanInputBuffer() {
 /*
 * FUNCTION					: printBST
 * DESCRIPTION				:
-*	A simple function to print everything in a binary search tree
+*	A simple function to print every parcel
 * PARAMETERS				:
 *	struct ParcelNode* root	: The root node to start from
 * RETURNS					:
@@ -189,10 +189,64 @@ void printBST(struct ParcelNode* root) {
 		return;
 	}
 
-	printf("Destination: %s, Weight (grams): %d, Value: $%.2f\n", root->destination, root->weight, root->value);
-
 	printBST(root->left);
+	printf("Destination: %s, Weight (grams): %d, Value: $%.2f\n", root->destination, root->weight, root->value); // in order traversal
 	printBST(root->right);
+}
+
+/*
+* FUNCTION					: printWeightFilteredBST
+* DESCRIPTION				:
+*	A simple function to print every parcel, filtered by being more than or less than a certain weight
+* PARAMETERS				:
+*	struct ParcelNode* root	: The root node to start from
+*	int weight				: The weight to filter by
+*	int greater				: The direction, if 1: will only show weights greater or equal, if 0: will only show weights less than or equal
+* RETURNS					:
+* 	void					: No return value
+*/
+void printWeightFilteredBST(struct ParcelNode* root, int weight, int greater) {
+	if (root == NULL) {
+		return;
+	}
+
+	if (greater == 1) {
+		if (root->weight < weight) {
+			return; // if greater, then dont show weights less
+		}
+	}
+	else if (greater == 0) {
+		if (root->weight > weight) {
+			return; // if not greater, dont show weights that are greater
+		}
+	}
+
+	printWeightFilteredBST(root->left, weight, greater);
+	printf("Destination: %s, Weight (grams): %d, Value: $%.2f\n", root->destination, root->weight, root->value); // in order traversal
+	printWeightFilteredBST(root->right, weight, greater);
+}
+
+/*
+* FUNCTION					: sumParcelInfo
+* DESCRIPTION				:
+*	A simple function to add up the weight and value of every parcel
+* PARAMETERS				:
+*	struct ParcelNode* root	: The root node to start from
+*	int* weight				: A pointer to a weight variable to write to
+*	float* value			: A pointer to a value variable to write to
+* RETURNS					:
+* 	void					: No return value
+*/
+void sumParcelInfo(struct ParcelNode* root, int* weight, float* value) {
+	if (root == NULL) {
+		return;
+	}
+
+	*weight += root->weight;
+	*value += root->value;
+
+	sumParcelInfo(root->left, weight, value);
+	sumParcelInfo(root->right, weight, value);
 }
 
 /*
@@ -207,7 +261,7 @@ void printBST(struct ParcelNode* root) {
 void displayParcelsByCountry(struct CountryHashTable* hashTable) {
 	printf("Enter a country: ");
 
-	char country[COUNTRY_MAX_LENGTH + 1] = { 0 };
+	char country[COUNTRY_MAX_LENGTH + 2] = { 0 };  // +2 for \0 & \n, i assume the user will not enter more than 20 characters
 	fgets(country, sizeof(country), stdin);
 
 	removeNewLine(country);
@@ -219,6 +273,95 @@ void displayParcelsByCountry(struct CountryHashTable* hashTable) {
 	}
 	else {
 		printBST(root);
+	}
+}
+
+/*
+* FUNCTION		    : displayParcelsByCountryAndWeight
+* DESCRIPTION		:
+*	Displays all the parcels for a specific country, filtered by the parcel's weight
+* PARAMETERS		:
+*	None
+* RETURNS		    :
+* 	void			: No return value
+*/
+void displayParcelsByCountryAndWeight(struct CountryHashTable* hashTable) {
+	printf("Enter a country: ");
+
+	char country[COUNTRY_MAX_LENGTH + 2] = { 0 }; // +2 for \0 & \n, i assume the user will not enter more than 20 characters
+	fgets(country, sizeof(country), stdin);
+
+	removeNewLine(country);
+
+	printf("Enter a weight: ");
+
+	char weightStr[WEIGHT_MAX_LENGTH + 2] = { 0 }; // +2 for \0 & \n, i assume the user will not enter more than 50000 (5 characters)
+	fgets(weightStr, sizeof(weightStr), stdin);
+
+	removeNewLine(weightStr);
+
+	int weight;
+	if (!sscanf(weightStr, "%d", &weight)) {
+		printf("Error: Failed to read the target weight\n");
+		return;
+	}
+
+	printf("Enter 1 to show parcels with greater weight, 0 to show parcels with less weight: ");
+
+	char greaterStr[NUMBER_INPUT_BUFFER_SIZE + 2] = { 0 }; // +2 for \0 & \n
+	fgets(greaterStr, sizeof(greaterStr), stdin);
+
+	removeNewLine(greaterStr);
+
+	int greater;
+	if (!sscanf(greaterStr, "%d", &greater)) {
+		printf("Error: Failed to read the weight filter\n");
+		return;
+	}
+
+	if (greater != 1 && greater != 0) {
+		printf("You did not specify a valid number (1 or 0) for how to filter by weight");
+		return;
+	}
+
+	int hash = djb2Hash(country) % BUCKET_COUNT;
+	struct ParcelNode* root = hashTable->buckets[hash];
+	if (root == NULL) {
+		printf("There are no parcels for this country\n");
+	}
+	else {
+		printWeightFilteredBST(root, weight, greater);
+	}
+}
+
+/*
+* FUNCTION		    : displayTotalValueAndWeightByCountry
+* DESCRIPTION		:
+*	Displays the total value and weight of all parcels combined for a specific country
+* PARAMETERS		:
+*	None
+* RETURNS		    :
+* 	void			: No return value
+*/
+void displayTotalValueAndWeightByCountry(struct CountryHashTable* hashTable) {
+	printf("Enter a country: ");
+
+	char country[COUNTRY_MAX_LENGTH + 2] = { 0 }; // +2 for \0 & \n, i assume the user will not enter more than 20 characters
+	fgets(country, sizeof(country), stdin);
+
+	removeNewLine(country);
+
+	int hash = djb2Hash(country) % BUCKET_COUNT;
+	struct ParcelNode* root = hashTable->buckets[hash];
+	if (root == NULL) {
+		printf("There are no parcels for this country\n");
+	}
+	else {
+		int weightSum = 0;
+		float valueSum = 0.0f;
+		sumParcelInfo(root, &weightSum, &valueSum);
+
+		printf("Total Parcel Weight: %d, Total Parcel Value: %.2f\n", weightSum, valueSum);
 	}
 }
 
@@ -313,7 +456,7 @@ int main() {
 		printf("-------------------------------------------\n");
 		printf("Enter a number to choose an action: ");
 
-		char menuInputBuffer[MENU_INPUT_BUFFER_SIZE] = { 0 };
+		char menuInputBuffer[NUMBER_INPUT_BUFFER_SIZE] = { 0 };
 		fgets(menuInputBuffer, sizeof(menuInputBuffer), stdin);
 
 		// clean the input buffer if there is more in stdin
@@ -339,10 +482,10 @@ int main() {
 				displayParcelsByCountry(hashTable);
 				break;
 			case 2:
-			
+				displayParcelsByCountryAndWeight(hashTable);
 				break;
 			case 3:
-			
+				displayTotalValueAndWeightByCountry(hashTable);
 				break;
 			case 4:
 			
