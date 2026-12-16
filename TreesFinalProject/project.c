@@ -131,7 +131,7 @@ struct ParcelNode* createNewNode(char* destination, int weight, float value) {
 *	int weight				: The weight of the parcel in grams
 *	float value				: The valuation of the parcel
 * RETURNS					:
-* 	struct ParcelNode*		: The newly created parcel node
+* 	struct ParcelNode*		: The root node or the newly inserted parcel node
 */
 struct ParcelNode* insertParcel(struct ParcelNode* root, char* destination, int weight, float value) {
 	if (root == NULL) {
@@ -332,7 +332,7 @@ void findLightestAndHeaviestParcels(struct ParcelNode* root, struct ParcelNode**
 	}
 	else {
 		if (root->weight < (*lightest)->weight) {
-			*lightest = root; // only set the cheapest equal to the root if the current value is lower than the current cheapest
+			*lightest = root; // only set the lightest equal to the root if the current value is lighter than the current cheapest
 		}
 	}
 	if (*heaviest == NULL) {
@@ -340,7 +340,7 @@ void findLightestAndHeaviestParcels(struct ParcelNode* root, struct ParcelNode**
 	}
 	else {
 		if (root->weight > (*heaviest)->weight) {
-			*heaviest = root; // only set the most expensive equal to the root if the current value is higher than the current most expensive
+			*heaviest = root; // only set the heaviest equal to the root if the current value is heavier than the current most expensive
 		}
 	}
 
@@ -590,7 +590,7 @@ int main() {
 		// the remaining part is the value
 		char* valueStartPos = secondCommaPtr + 1; // skip the comma again
 
-		int valueLength = strlen(valueStartPos);
+		size_t valueLength = strlen(valueStartPos);
 
 		char valueStr[VALUE_MAX_LENGTH + 1] = { 0 };
 		snprintf(valueStr, valueLength, "%s", valueStartPos);
