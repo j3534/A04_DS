@@ -176,6 +176,27 @@ void cleanInputBuffer() {
 }
 
 /*
+* FUNCTION					: freeBST
+* DESCRIPTION				:
+*	A function that goes through an entire bst and frees all parcel data
+* PARAMETERS				:
+*	struct ParcelNode* root	: The root node to start from
+* RETURNS					:
+* 	void					: No return value
+*/
+void freeBST(struct ParcelNode* root) {
+	if (root == NULL) {
+		return;
+	}
+
+	freeBST(root->left);
+	freeBST(root->right);
+
+	free(root->destination);
+	free(root);
+}
+
+/*
 * FUNCTION					: printBST
 * DESCRIPTION				:
 *	A simple function to print every parcel
@@ -211,13 +232,17 @@ void printWeightFilteredBST(struct ParcelNode* root, int weight, int greater) {
 	}
 
 	if (greater == 1) {
-		if (root->weight < weight) {
-			return; // if greater, then dont show weights less
+		if (root->weight < weight) { // if greater, then dont show weights less
+			// if the weight is less, then the entire left side is too small, but the right side could still be larger
+			printWeightFilteredBST(root->right, weight, greater);
+			return;
 		}
 	}
 	else if (greater == 0) {
-		if (root->weight > weight) {
-			return; // if not greater, dont show weights that are greater
+		if (root->weight > weight) { // if not greater, dont show weights that are greater
+			// if the weight is more, then the entire right side is too big, but the left side could still be smaller
+			printWeightFilteredBST(root->left, weight, greater);
+			return;
 		}
 	}
 
@@ -232,8 +257,8 @@ void printWeightFilteredBST(struct ParcelNode* root, int weight, int greater) {
 *	A simple function to add up the weight and value of every parcel
 * PARAMETERS				:
 *	struct ParcelNode* root	: The root node to start from
-*	int* weight				: A pointer to a weight variable to write to
-*	float* value			: A pointer to a value variable to write to
+*	int* weight				: A pointer to a weight variable
+*	float* value			: A pointer to a value variable
 * RETURNS					:
 * 	void					: No return value
 */
@@ -250,13 +275,87 @@ void sumParcelInfo(struct ParcelNode* root, int* weight, float* value) {
 }
 
 /*
-* FUNCTION		    : displayParcelsByCountry
-* DESCRIPTION		:
+* FUNCTION								: findCheapestAndMostExpensiveParcels
+* DESCRIPTION							:
+*	A simple function to find the cheapest and most expensive parcels
+* PARAMETERS							:
+*	struct ParcelNode* root				: The root node to start from
+*	struct ParcelNode** cheapest		: A pointer to a variable for holding the cheapest node
+*	struct ParcelNode** mostExpensive	: A pointer to a variable for holding the most expensive node
+* RETURNS								:
+* 	void								: No return value
+*/
+void findCheapestAndMostExpensiveParcels(struct ParcelNode* root, struct ParcelNode** cheapest, struct ParcelNode** mostExpensive) {
+	if (root == NULL) {
+		return;
+	}
+
+	if (*cheapest == NULL) {
+		*cheapest = root;
+	}
+	else {
+		if (root->value < (*cheapest)->value) {
+			*cheapest = root; // only set the cheapest equal to the root if the current value is lower than the current cheapest
+		}
+	}
+	if (*mostExpensive == NULL) {
+		*mostExpensive = root;
+	}
+	else {
+		if (root->value > (*mostExpensive)->value) {
+			*mostExpensive = root; // only set the most expensive equal to the root if the current value is higher than the current most expensive
+		}
+	}
+
+	findCheapestAndMostExpensiveParcels(root->left, cheapest, mostExpensive);
+	findCheapestAndMostExpensiveParcels(root->right, cheapest, mostExpensive);
+}
+
+/*
+* FUNCTION								: findLightestAndHeaviestParcels
+* DESCRIPTION							:
+*	A simple function to find the lightest and heaviest parcels
+* PARAMETERS							:
+*	struct ParcelNode* root				: The root node to start from
+*	struct ParcelNode** lightest		: A pointer to a variable for holding the lightest node
+*	struct ParcelNode** heaviest		: A pointer to a variable for holding the heaviest node
+* RETURNS								:
+* 	void								: No return value
+*/
+void findLightestAndHeaviestParcels(struct ParcelNode* root, struct ParcelNode** lightest, struct ParcelNode** heaviest) {
+	if (root == NULL) {
+		return;
+	}
+
+	if (*lightest == NULL) {
+		*lightest = root;
+	}
+	else {
+		if (root->weight < (*lightest)->weight) {
+			*lightest = root; // only set the cheapest equal to the root if the current value is lower than the current cheapest
+		}
+	}
+	if (*heaviest == NULL) {
+		*heaviest = root;
+	}
+	else {
+		if (root->weight > (*heaviest)->weight) {
+			*heaviest = root; // only set the most expensive equal to the root if the current value is higher than the current most expensive
+		}
+	}
+
+	findLightestAndHeaviestParcels(root->left, lightest, heaviest);
+	findLightestAndHeaviestParcels(root->right, lightest, heaviest);
+}
+
+/*
+* FUNCTION								: displayParcelsByCountry
+* DESCRIPTION							:
 *	Displays all the parcels for a specific country
-* PARAMETERS		:
-*	None
-* RETURNS		    :
-* 	void			: No return value
+* PARAMETERS							:
+*	struct CountryHashTable* hashTable	: The hash table to find the country in 
+* RETURNS								:
+* 	void								: No return value
 */
 void displayParcelsByCountry(struct CountryHashTable* hashTable) {
 	printf("Enter a country: ");
@@ -277,13 +376,13 @@ void displayParcelsByCountry(struct CountryHashTable* hashTable) {
 }
 
 /*
-* FUNCTION		    : displayParcelsByCountryAndWeight
-* DESCRIPTION		:
+* FUNCTION								: displayParcelsByCountryAndWeight
+* DESCRIPTION							:
 *	Displays all the parcels for a specific country, filtered by the parcel's weight
-* PARAMETERS		:
-*	None
-* RETURNS		    :
-* 	void			: No return value
+* PARAMETERS							:
+*	struct CountryHashTable* hashTable	: The hash table to find the country in 
+* RETURNS								:
+* 	void								: No return value
 */
 void displayParcelsByCountryAndWeight(struct CountryHashTable* hashTable) {
 	printf("Enter a country: ");
@@ -335,13 +434,13 @@ void displayParcelsByCountryAndWeight(struct CountryHashTable* hashTable) {
 }
 
 /*
-* FUNCTION		    : displayTotalValueAndWeightByCountry
-* DESCRIPTION		:
+* FUNCTION								: displayTotalValueAndWeightByCountry
+* DESCRIPTION							:
 *	Displays the total value and weight of all parcels combined for a specific country
-* PARAMETERS		:
-*	None
-* RETURNS		    :
-* 	void			: No return value
+* PARAMETERS							:
+*	struct CountryHashTable* hashTable	: The hash table to find the country in 
+* RETURNS								:
+* 	void								: No return value
 */
 void displayTotalValueAndWeightByCountry(struct CountryHashTable* hashTable) {
 	printf("Enter a country: ");
@@ -362,6 +461,72 @@ void displayTotalValueAndWeightByCountry(struct CountryHashTable* hashTable) {
 		sumParcelInfo(root, &weightSum, &valueSum);
 
 		printf("Total Parcel Weight: %d, Total Parcel Value: %.2f\n", weightSum, valueSum);
+	}
+}
+
+/*
+* FUNCTION								: displayCheapestAndMostExpensiveParcelsByCountry
+* DESCRIPTION							:
+*	Displays the highest value parcel and lowest value parcel for a specific country
+* PARAMETERS							:
+*	struct CountryHashTable* hashTable	: The hash table to find the country in 
+* RETURNS								:
+* 	void								: No return value
+*/
+void displayCheapestAndMostExpensiveParcelsByCountry(struct CountryHashTable* hashTable) {
+	printf("Enter a country: ");
+
+	char country[COUNTRY_MAX_LENGTH + 2] = { 0 }; // +2 for \0 & \n, i assume the user will not enter more than 20 characters
+	fgets(country, sizeof(country), stdin);
+
+	removeNewLine(country);
+
+	int hash = djb2Hash(country) % BUCKET_COUNT;
+	struct ParcelNode* root = hashTable->buckets[hash];
+	if (root == NULL) {
+		printf("There are no parcels for this country\n");
+	}
+	else {
+		struct ParcelNode* cheapestParcel = NULL;
+		struct ParcelNode* mostExpensiveParcel = NULL;
+
+		findCheapestAndMostExpensiveParcels(root, &cheapestParcel, &mostExpensiveParcel);
+
+		printf("Cheapest Parcel - Weight: %d, Value: $%.2f\n", cheapestParcel->weight, cheapestParcel->value);
+		printf("Most Expensive Parcel - Weight: %d, Value: $%.2f\n", mostExpensiveParcel->weight, mostExpensiveParcel->value);
+	}
+}
+
+/*
+* FUNCTION								: displayLightestAndHeaviestParcelsByCountry
+* DESCRIPTION							:
+*	Displays the heaviest parcel and lightest parcel for a specific country
+* PARAMETERS							:
+*	struct CountryHashTable* hashTable	: The hash table to find the country in
+* RETURNS								:
+* 	void								: No return value
+*/
+void displayLightestAndHeaviestParcelsByCountry(struct CountryHashTable* hashTable) {
+	printf("Enter a country: ");
+
+	char country[COUNTRY_MAX_LENGTH + 2] = { 0 }; // +2 for \0 & \n, i assume the user will not enter more than 20 characters
+	fgets(country, sizeof(country), stdin);
+
+	removeNewLine(country);
+
+	int hash = djb2Hash(country) % BUCKET_COUNT;
+	struct ParcelNode* root = hashTable->buckets[hash];
+	if (root == NULL) {
+		printf("There are no parcels for this country\n");
+	}
+	else {
+		struct ParcelNode* lightestParcel = NULL;
+		struct ParcelNode* heaviestParcel = NULL;
+
+		findLightestAndHeaviestParcels(root, &lightestParcel, &heaviestParcel);
+
+		printf("Lightest Parcel - Weight: %d, Value: $%.2f\n", lightestParcel->weight, lightestParcel->value);
+		printf("Heaviest Parcel - Weight: %d, Value: $%.2f\n", heaviestParcel->weight, heaviestParcel->value);
 	}
 }
 
@@ -488,10 +653,10 @@ int main() {
 				displayTotalValueAndWeightByCountry(hashTable);
 				break;
 			case 4:
-			
+				displayCheapestAndMostExpensiveParcelsByCountry(hashTable);
 				break;
 			case 5:
-			
+				displayLightestAndHeaviestParcelsByCountry(hashTable);
 				break;
 			case 6:
 				running = false;
@@ -501,6 +666,12 @@ int main() {
 				break;
 		}
 	}
+
+	// free everything
+	for (int i = 0; i < BUCKET_COUNT; i++) {
+		freeBST(hashTable->buckets[i]);
+	}
+	free(hashTable);
 
 	return 0;
 }
