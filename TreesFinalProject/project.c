@@ -7,6 +7,11 @@
 *	This file contains the code for the program's entire functionality
 */
 
+// Github: https://github.com/j3534/A04_DS
+
+// couriers.txt is a text file containing 2500 lines of destination,weight,value data
+// it is located in the same directory as the source file so that it can be easily found from the relative path
+
 #pragma warning(disable:4996)
 
 #include <stdio.h>
