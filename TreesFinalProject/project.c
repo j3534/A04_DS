@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 
 #define COUNTRY_MAX_LENGTH 20
 #define WEIGHT_MAX_LENGTH 5
@@ -22,6 +23,8 @@
 // because the max we can have is (20 character name,50000,2000.00)
 // so we will allocate 31 + 5 to be safe (and include \0, \r, \n)
 #define LINE_BUFFER_SIZE 36
+
+#define MENU_INPUT_BUFFER_SIZE 4
 
 #define BUCKET_COUNT 127
 
@@ -81,6 +84,17 @@ unsigned long djb2Hash(char* str) {
 	return hash;
 }
 
+/*
+* FUNCTION				: createNewNode
+* DESCRIPTION			:
+*	This function creates a new parcel node
+* PARAMETERS			:
+*	char* destination	: The destination of the parcel
+*	int weight			: The weight of the parcel in grams
+*	float value			: The valuation of the parcel
+* RETURNS				:
+* 	struct ParcelNode*	: The newly created parcel node
+*/
 struct ParcelNode* createNewNode(char* destination, int weight, float value) {
 	struct ParcelNode* newNode = (struct ParcelNode*)malloc(sizeof(struct ParcelNode));
 	if (newNode == NULL) {
@@ -107,6 +121,18 @@ struct ParcelNode* createNewNode(char* destination, int weight, float value) {
 	return newNode;
 }
 
+/*
+* FUNCTION					: insertParcel
+* DESCRIPTION				:
+*	This function inserts a new parcel into the BST
+* PARAMETERS				:
+*	struct ParcelNode* root	: The root node
+*	char* destination		: The destination of the parcel
+*	int weight				: The weight of the parcel in grams
+*	float value				: The valuation of the parcel
+* RETURNS					:
+* 	struct ParcelNode*		: The newly created parcel node
+*/
 struct ParcelNode* insertParcel(struct ParcelNode* root, char* destination, int weight, float value) {
 	if (root == NULL) {
 		return createNewNode(destination, weight, value);
@@ -123,6 +149,19 @@ struct ParcelNode* insertParcel(struct ParcelNode* root, char* destination, int 
 }
 
 /*
+* FUNCTION		    : removeNewLine
+* DESCRIPTION		:
+*	Removes the first new line character from a string
+* PARAMETERS		:
+*	char* str		: The string to remove a new line from
+* RETURNS		    :
+* 	void 	    	: No return value
+*/
+void removeNewLine(char* str) {
+	str[strcspn(str, "\n")] = '\0';
+}
+
+/*
 * FUNCTION		    : cleanInputBuffer
 * DESCRIPTION		:
 *	Consumes all characters in the input buffer
@@ -134,6 +173,53 @@ struct ParcelNode* insertParcel(struct ParcelNode* root, char* destination, int 
 void cleanInputBuffer() {
 	int ch;
 	while ((ch = getchar()) != '\n' && ch != EOF) {}
+}
+
+/*
+* FUNCTION					: printBST
+* DESCRIPTION				:
+*	A simple function to print everything in a binary search tree
+* PARAMETERS				:
+*	struct ParcelNode* root	: The root node to start from
+* RETURNS					:
+* 	void					: No return value
+*/
+void printBST(struct ParcelNode* root) {
+	if (root == NULL) {
+		return;
+	}
+
+	printf("Destination: %s, Weight (grams): %d, Value: $%.2f\n", root->destination, root->weight, root->value);
+
+	printBST(root->left);
+	printBST(root->right);
+}
+
+/*
+* FUNCTION		    : displayParcelsByCountry
+* DESCRIPTION		:
+*	Displays all the parcels for a specific country
+* PARAMETERS		:
+*	None
+* RETURNS		    :
+* 	void			: No return value
+*/
+void displayParcelsByCountry(struct CountryHashTable* hashTable) {
+	printf("Enter a country: ");
+
+	char country[COUNTRY_MAX_LENGTH + 1] = { 0 };
+	fgets(country, sizeof(country), stdin);
+
+	removeNewLine(country);
+
+	int hash = djb2Hash(country) % BUCKET_COUNT;
+	struct ParcelNode* root = hashTable->buckets[hash];
+	if (root == NULL) {
+		printf("There are no parcels for this country\n");
+	}
+	else {
+		printBST(root);
+	}
 }
 
 /*
@@ -188,7 +274,10 @@ int main() {
 		snprintf(weightStr, weightLength, "%s", weightStartPos);
 
 		int weight;
-		sscanf(weightStr, "%d", &weight);
+		if (!sscanf(weightStr, "%d", &weight)) {
+			printf("Error: Failed to read weight as integer\n");
+			continue;
+		}
 
 		// the remaining part is the value
 		char* valueStartPos = secondCommaPtr + 1; // skip the comma again
@@ -199,16 +288,76 @@ int main() {
 		snprintf(valueStr, valueLength, "%s", valueStartPos);
 
 		float value;
-		sscanf(valueStr, "%f", &value);
+		if (!sscanf(valueStr, "%f", &value)) {
+			printf("Error: Failed to read value as float\n");
+			continue;
+		}
 
 		// insert
 		int hash = djb2Hash(destinationStr) % BUCKET_COUNT;
 		hashTable->buckets[hash] = insertParcel(hashTable->buckets[hash], destinationStr, weight, value);
 	}
 
-	
+	fclose(couriersFile); // we dont need the file anymore so we can close it here
 
-	fclose(couriersFile);
+	// user menu
+	bool running = true;
+	while (running) {
+		printf("-------------------------------------------\n");
+		printf("1. Get parcels by country\n");
+		printf("2. Get parcels by country and filter with weight\n");
+		printf("3. Get total parcel weight and value by country\n");
+		printf("4. Get least and most expensive parcels by country\n");
+		printf("5. Get lightest and heaviest parcels by country\n");
+		printf("6. Exit\n");
+		printf("-------------------------------------------\n");
+		printf("Enter a number to choose an action: ");
+
+		char menuInputBuffer[MENU_INPUT_BUFFER_SIZE] = { 0 };
+		fgets(menuInputBuffer, sizeof(menuInputBuffer), stdin);
+
+		// clean the input buffer if there is more in stdin
+		if (strchr(menuInputBuffer, '\n') == NULL) {
+			cleanInputBuffer();
+		}
+
+		removeNewLine(menuInputBuffer);
+
+		if (strlen(menuInputBuffer) == 0) {
+			printf("Error: You can only enter numbers from 1 to 6\n");
+			continue;
+		}
+
+		int number;
+		if (sscanf(menuInputBuffer, "%d", &number) == 0) {
+			printf("Error: You can only enter numbers from 1 to 6\n");
+			continue;
+		}
+
+		switch (number) {
+			case 1:
+				displayParcelsByCountry(hashTable);
+				break;
+			case 2:
+			
+				break;
+			case 3:
+			
+				break;
+			case 4:
+			
+				break;
+			case 5:
+			
+				break;
+			case 6:
+				running = false;
+				break;
+			default:
+				printf("Error: There is no operation for that number\n");
+				break;
+		}
+	}
 
 	return 0;
 }
